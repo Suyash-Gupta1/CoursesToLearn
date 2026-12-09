@@ -1,5 +1,7 @@
 "use client";
 
+import { Suspense } from "react";
+
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
@@ -34,7 +36,7 @@ const routes = [
   },
 ];
 
-export function DashboardSidebar() {
+export function DashboardSidebarContent() {
   const pathname = usePathname();
 
   return (
@@ -82,5 +84,13 @@ export function DashboardSidebar() {
         </div>
       </div>
     </div>
+  );
+}
+
+export function DashboardSidebar() {
+  return (
+    <Suspense fallback={<div className="h-full" />}>
+      <DashboardSidebarContent />
+    </Suspense>
   );
 }

@@ -1,5 +1,7 @@
 "use client";
 
+import { Suspense } from "react";
+
 import { useParams } from "next/navigation";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -21,7 +23,7 @@ import { useState } from "react";
 import { EnrollButton } from "@/components/common/enroll-button";
 import { YouTubeVideo } from "@/components/common/youtube-video";
 
-export default function CourseDetailPage() {
+function CourseDetailContent() {
   const { courseId } = useParams();
   const queryClient = useQueryClient();
   const [selectedLesson, setSelectedLesson] = useState<any>(null);
@@ -363,5 +365,13 @@ export default function CourseDetailPage() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function CourseDetailPage() {
+  return (
+    <Suspense fallback={<main className="p-6">Loading course...</main>}>
+      <CourseDetailContent />
+    </Suspense>
   );
 }
