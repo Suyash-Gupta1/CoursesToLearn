@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
@@ -18,12 +19,19 @@ export default function AchievementsPage() {
     },
   });
 
-  const earnedCount = achievements?.filter((a: any) => a.earned).length || 0;
-  const totalCount = achievements?.length || 0;
-  const progress = totalCount > 0 ? (earnedCount / totalCount) * 100 : 0;
+  const earnedCount =
+    achievements?.filter((a: any) => a.earned).length || 0;
 
-  const earnedAchievements = achievements?.filter((a: any) => a.earned) || [];
-  const lockedAchievements = achievements?.filter((a: any) => !a.earned) || [];
+  const totalCount = achievements?.length || 0;
+
+  const progress =
+    totalCount > 0 ? (earnedCount / totalCount) * 100 : 0;
+
+  const earnedAchievements =
+    achievements?.filter((a: any) => a.earned) || [];
+
+  const lockedAchievements =
+    achievements?.filter((a: any) => !a.earned) || [];
 
   if (isLoading) {
     return <AchievementsSkeleton />;
@@ -31,52 +39,58 @@ export default function AchievementsPage() {
 
   return (
     <div className="space-y-6">
+      {/* Page Heading */}
       <div>
-        <h1 className="text-3xl font-bold">Achievements</h1>
-        <p className="text-gray-500 mt-1">
+        <h1 className="text-3xl font-bold tracking-tight text-black">
+          Achievements
+        </h1>
+        <p className="mt-1 text-gray-500">
           Track your milestones and accomplishments
         </p>
       </div>
 
       {/* Stats Overview */}
-      <div className="grid gap-4 md:grid-cols-4">
-        <Card>
-          <CardContent className="pt-6">
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+        <Card className="rounded-xl border border-gray-300 bg-white text-black shadow-none transition-all hover:border-black">
+          <CardContent className="p-6">
             <div className="text-center">
-              <Award className="h-8 w-8 text-yellow-500 mx-auto mb-2" />
+              <Award className="mx-auto mb-2 h-8 w-8 text-black" />
               <p className="text-2xl font-bold">{earnedCount}</p>
               <p className="text-sm text-gray-500">Earned</p>
             </div>
           </CardContent>
         </Card>
 
-        <Card>
-          <CardContent className="pt-6">
+        <Card className="rounded-xl border border-gray-300 bg-white text-black shadow-none transition-all hover:border-black">
+          <CardContent className="p-6">
             <div className="text-center">
-              <Lock className="h-8 w-8 text-gray-400 mx-auto mb-2" />
-              <p className="text-2xl font-bold">{lockedAchievements.length}</p>
+              <Lock className="mx-auto mb-2 h-8 w-8 text-black" />
+              <p className="text-2xl font-bold">
+                {lockedAchievements.length}
+              </p>
               <p className="text-sm text-gray-500">Locked</p>
             </div>
           </CardContent>
         </Card>
 
-        <Card>
-          <CardContent className="pt-6">
+        <Card className="rounded-xl border border-gray-300 bg-white text-black shadow-none transition-all hover:border-black">
+          <CardContent className="p-6">
             <div className="text-center">
-              <CheckCircle className="h-8 w-8 text-green-500 mx-auto mb-2" />
+              <CheckCircle className="mx-auto mb-2 h-8 w-8 text-black" />
               <p className="text-2xl font-bold">{progress.toFixed(0)}%</p>
               <p className="text-sm text-gray-500">Completion</p>
             </div>
           </CardContent>
         </Card>
 
-        <Card>
-          <CardContent className="pt-6">
+        <Card className="rounded-xl border border-gray-300 bg-white text-black shadow-none transition-all hover:border-black">
+          <CardContent className="p-6">
             <div className="text-center">
-              <span className="text-2xl font-bold text-purple-600 mb-2 block">
+              <Award className="mx-auto mb-2 h-8 w-8 text-black" />
+              <span className="mb-2 block text-2xl font-bold text-black">
                 {achievements?.reduce(
                   (acc: number, a: any) => acc + (a.earned ? a.points : 0),
-                  0,
+                  0
                 )}
               </span>
               <p className="text-sm text-gray-500">
@@ -87,28 +101,47 @@ export default function AchievementsPage() {
         </Card>
       </div>
 
-      <Card>
+      {/* Overall Progress */}
+      <Card className="rounded-xl border border-gray-300 bg-white text-black shadow-none">
         <CardHeader>
-          <CardTitle>Overall Progress</CardTitle>
+          <CardTitle className="text-black">Overall Progress</CardTitle>
         </CardHeader>
+
         <CardContent>
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-sm font-medium">
+          <div className="mb-2 flex items-center justify-between">
+            <span className="text-sm font-medium text-black">
               {earnedCount}/{totalCount} Achievements
             </span>
             <span className="text-sm text-gray-500">
               {progress.toFixed(0)}%
             </span>
           </div>
+
           <Progress value={progress} className="h-2" />
         </CardContent>
       </Card>
 
+      {/* Achievement Tabs */}
       <Tabs defaultValue="all" className="space-y-4">
-        <TabsList>
-          <TabsTrigger value="all">All Achievements</TabsTrigger>
-          <TabsTrigger value="earned">Earned ({earnedCount})</TabsTrigger>
-          <TabsTrigger value="locked">
+        <TabsList className="h-auto flex-wrap rounded-xl border border-gray-300 bg-white p-1">
+          <TabsTrigger
+            value="all"
+            className="rounded-lg text-gray-600 data-[state=active]:bg-black data-[state=active]:text-white"
+          >
+            All Achievements
+          </TabsTrigger>
+
+          <TabsTrigger
+            value="earned"
+            className="rounded-lg text-gray-600 data-[state=active]:bg-black data-[state=active]:text-white"
+          >
+            Earned ({earnedCount})
+          </TabsTrigger>
+
+          <TabsTrigger
+            value="locked"
+            className="rounded-lg text-gray-600 data-[state=active]:bg-black data-[state=active]:text-white"
+          >
             Locked ({lockedAchievements.length})
           </TabsTrigger>
         </TabsList>
@@ -116,7 +149,10 @@ export default function AchievementsPage() {
         <TabsContent value="all">
           <div className="grid gap-4 md:grid-cols-2">
             {achievements?.map((achievement: any) => (
-              <AchievementBadge key={achievement.id} {...achievement} />
+              <AchievementBadge
+                key={achievement.id}
+                {...achievement}
+              />
             ))}
           </div>
         </TabsContent>
@@ -124,7 +160,10 @@ export default function AchievementsPage() {
         <TabsContent value="earned">
           <div className="grid gap-4 md:grid-cols-2">
             {earnedAchievements.map((achievement: any) => (
-              <AchievementBadge key={achievement.id} {...achievement} />
+              <AchievementBadge
+                key={achievement.id}
+                {...achievement}
+              />
             ))}
           </div>
         </TabsContent>
@@ -132,7 +171,10 @@ export default function AchievementsPage() {
         <TabsContent value="locked">
           <div className="grid gap-4 md:grid-cols-2">
             {lockedAchievements.map((achievement: any) => (
-              <AchievementBadge key={achievement.id} {...achievement} />
+              <AchievementBadge
+                key={achievement.id}
+                {...achievement}
+              />
             ))}
           </div>
         </TabsContent>

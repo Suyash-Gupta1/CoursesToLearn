@@ -13,14 +13,17 @@ export async function POST(
   { params }: { params: Promise<{ courseId: string }> }, // ← Change type to Promise
 ) {
   try {
+    // get user id
     const { userId } = await auth();
+    // if not found return unautharised
     if (!userId) {
       return new NextResponse("Unauthorized", { status: 401 });
     }
 
-    // ✅ Await params to get courseId
+    // Await params to get courseId
     const { courseId } = await params;
 
+    // find user in database where clerkId is same as userId
     const user = await db.query.users.findFirst({
       where: eq(users.clerkId, userId),
     });

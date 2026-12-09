@@ -33,57 +33,58 @@ export function DashboardHeader() {
   const totalXP = stats?.totalXP ?? 0;
   const level = stats?.level ?? 1;
 
+  const indicatorClass =
+    "flex h-12 min-w-[112px] items-center justify-center gap-2 rounded-xl border border-neutral-300 bg-white px-3";
+
   return (
-    <header className="bg-white dark:bg-gray-900 border-b px-6 py-3">
-      <div className="flex items-center justify-between">
+    <header className="border-b border-neutral-300 bg-white px-6 py-3 text-black">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl font-semibold">
+          <h2 className="text-xl font-bold tracking-tight">
             Hello, {displayName}! 👋
           </h2>
-          <p className="text-xs text-gray-500 mt-0.5">
+          <p className="mt-1 text-xs text-neutral-500">
             Keep learning, keep growing
           </p>
         </div>
 
-        <div className="flex items-center gap-6">
-          <div className="flex items-center gap-2">
-            <Flame
-              className={`h-5 w-5 ${
-                currentStreak > 0 ? "text-orange-500" : "text-gray-400"
-              }`}
-            />
-            <div className="flex flex-col">
-              <span className="text-xs text-gray-500">
-                Current Streak
-              </span>
-              <span className="text-sm font-semibold">
-                {currentStreak} day{currentStreak !== 1 ? "s" : ""}
-              </span>
+        <div className="flex items-center gap-3">
+          <div className={indicatorClass}>
+            <Flame className="h-5 w-5 shrink-0 text-black" />
+            <div className="text-left">
+              <p className="text-xs font-bold leading-tight">
+                {currentStreak}
+              </p>
+              <p className="text-[10px] text-neutral-500">Streak</p>
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 px-3 py-1.5 bg-purple-100 dark:bg-purple-900/30 rounded-full">
-            <Award className="h-4 w-4 text-purple-600 dark:text-purple-400" />
-            <span className="text-sm font-medium text-purple-700 dark:text-purple-300">
-              {totalXP.toLocaleString()} XP
-            </span>
+          <div className={indicatorClass}>
+            <Award className="h-5 w-5 shrink-0 text-black" />
+            <div className="text-left">
+              <p className="text-xs font-bold leading-tight">
+                {totalXP.toLocaleString()}
+              </p>
+              <p className="text-[10px] text-neutral-500">Total XP</p>
+            </div>
           </div>
 
-          <div className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-100 dark:bg-blue-900/30 rounded-full">
-            <span className="text-sm font-medium text-blue-700 dark:text-blue-300">
-              Level {level}
-            </span>
+          <div className={indicatorClass}>
+            <span className="text-sm font-bold">{level}</span>
+            <span className="text-xs text-neutral-500">Level</span>
           </div>
 
-          <UserButton
-            appearance={{
-              elements: {
-                userButtonAvatarBox: "h-8 w-8",
-                userButtonTrigger:
-                  "hover:ring-2 hover:ring-purple-500 hover:ring-offset-2 transition-all rounded-full",
-              },
-            }}
-          />
+          <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-neutral-300 bg-white">
+            <UserButton
+              appearance={{
+                elements: {
+                  userButtonAvatarBox: "h-8 w-8",
+                  userButtonTrigger:
+                    "rounded-lg hover:ring-2 hover:ring-neutral-300 transition-all",
+                },
+              }}
+            />
+          </div>
         </div>
       </div>
     </header>
