@@ -1,11 +1,8 @@
-import { pgTable, text, integer, timestamp } from "drizzle-orm/pg-core";
-import { sql } from "drizzle-orm";
-import {relations} from "drizzle-orm";
+import { pgTable, text, integer, timestamp   } from "drizzle-orm/pg-core";
+import { sql, relations } from "drizzle-orm";
 import { lessons } from "./lessons";
 import { enrollments } from "./enrollment";
 
-// Defines the "courses" table, storing course details like title,
-// description, thumbnail, duration, points, and timestamps.
 export const courses = pgTable("courses", {
   id: text("id")
     .primaryKey()
@@ -15,11 +12,13 @@ export const courses = pgTable("courses", {
   thumbnail: text("thumbnail"),
   duration: integer("duration").notNull(),
   points: integer("points").default(100).notNull(),
+
+  youtubePlaylistId: text("youtube_playlist_id").unique(),
+
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
 
-// Sets up the relations: a course has many lessons and many enrollments.
 export const coursesRelations = relations(courses, ({ many }) => ({
   lessons: many(lessons),
   enrollments: many(enrollments),

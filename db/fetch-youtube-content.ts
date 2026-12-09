@@ -1,29 +1,24 @@
+
 import { google } from "googleapis";
-import * as dotenv from "dotenv";
+import "dotenv/config";
 import { db } from "@/db/drizzle";
 import { courses, lessons } from "@/db/schema";
 import { eq } from "drizzle-orm";
 
-dotenv.config({ path: ".env" });
 
-console.log("KEY", process.env.YOUTUBE_API_KEY);
-console.log("ID", process.env.YOUTUBE_CHANNEL_ID);
 
 const youtube = google.youtube({
   version: "v3",
   auth: process.env.YOUTUBE_API_KEY,
 });
 
-// Configuration
 const CHANNEL_ID = process.env.YOUTUBE_CHANNEL_ID;
-const BATCH_SIZE = 50; // Max items per API call
+const BATCH_SIZE = 50;
 
-// Calculate estimated total duration (assuming ~15 min per video)
 function calculateDuration(videoCount: number): number {
   return videoCount * 15;
 }
 
-// Calculate course points based on difficulty and video count
 function calculatePoints(difficulty: string, videoCount: number): number {
   const basePoints =
     difficulty === "beginner"
@@ -31,16 +26,43 @@ function calculatePoints(difficulty: string, videoCount: number): number {
       : difficulty === "intermediate"
         ? 750
         : 1000;
+
   return basePoints + videoCount * 10;
 }
 
-// Fetch all playlists from the channel
-async function fetchChannelPlaylists() {
-  if (!CHANNEL_ID) {
-    throw new Error("YOUTUBE_CHANNEL_ID is not set in .env.local");
+function determineDifficulty(title: string) {
+  const lowerTitle = title.toLowerCase();
+
+  if (
+    lowerTitle.includes("advanced") ||
+    lowerTitle.includes("expert") ||
+    lowerTitle.includes("deep dive")
+  ) {
+    return "advanced";
   }
 
-  console.log("📺 Fetching playlists from channel...");
+  if (
+    lowerTitle.includes("intermediate") ||
+    lowerTitle.includes("practical") ||
+    lowerTitle.includes("project")
+  ) {
+    return "intermediate";
+  }
+
+  return "beginner";
+}
+
+// Fetch all public playlists belonging to your channel
+async function fetchChannelPlaylists() {
+  if (!CHANNEL_ID) {
+    throw new Error("YOUTUBE_CHANNEL_ID is not set in .env");
+  }
+
+  if (!process.env.YOUTUBE_API_KEY) {
+    throw new Error("YOUTUBE_API_KEY is not set in .env");
+  }
+
+  console.log("Fetching playlists from channel:", CHANNEL_ID);
 
   let allPlaylists: any[] = [];
   let pageToken: string | undefined = undefined;
@@ -50,23 +72,27 @@ async function fetchChannelPlaylists() {
       part: ["snippet", "contentDetails"],
       channelId: CHANNEL_ID,
       maxResults: BATCH_SIZE,
-      pageToken: pageToken,
+      pageToken,
     });
 
     const playlists = response.data.items || [];
+
     allPlaylists = [...allPlaylists, ...playlists];
     pageToken = response.data.nextPageToken || undefined;
 
-    console.log(`  Found ${playlists.length} playlists...`);
   } while (pageToken);
 
-  console.log(`✅ Total playlists found: ${allPlaylists.length}\n`);
+  console.log("Total playlists found:", allPlaylists.length);
+
   return allPlaylists;
 }
 
-// Fetch all videos in a playlist
-async function fetchPlaylistVideos(playlistId: string, playlistTitle: string) {
-  console.log(`  📹 Fetching videos for: ${playlistTitle}`);
+// Fetch all videos from a playlist
+async function fetchPlaylistVideos(
+  playlistId: string,
+  playlistTitle: string
+) {
+  console.log("Fetching videos:", playlistTitle);
 
   let allVideos: any[] = [];
   let pageToken: string | undefined = undefined;
@@ -74,149 +100,192 @@ async function fetchPlaylistVideos(playlistId: string, playlistTitle: string) {
   do {
     const response:any = await youtube.playlistItems.list({
       part: ["snippet", "contentDetails"],
-      playlistId: playlistId,
+      playlistId,
       maxResults: BATCH_SIZE,
-      pageToken: pageToken,
+      pageToken,
     });
 
     const videos = response.data.items || [];
+
     allVideos = [...allVideos, ...videos];
     pageToken = response.data.nextPageToken || undefined;
+
   } while (pageToken);
 
-  console.log(`    ✅ Found ${allVideos.length} videos`);
+  console.log("Videos found:", allVideos.length);
+
   return allVideos;
 }
 
-// Seed courses into database
+// Synchronize playlists with the database
 async function seedCoursesFromPlaylists() {
-  console.log("🚀 Starting YouTube content import...\n");
+  console.log("Starting YouTube synchronization...");
 
-  // 1. Fetch all playlists
   const playlists = await fetchChannelPlaylists();
 
-  // 2. Filter out system playlists (uploads, liked, etc.)
   const coursePlaylists = playlists.filter((playlist) => {
     const title = playlist.snippet?.title || "";
-    // Skip system playlists
-    const isSystemPlaylist =
-      title === "Uploads" || title === "Favorites";
-    return !isSystemPlaylist;
+
+    return title !== "Uploads" && title !== "Favorites";
   });
 
-  console.log(`📚 Processing ${coursePlaylists.length} course playlists...\n`);
+  console.log("Course playlists:", coursePlaylists.length);
 
   let coursesAdded = 0;
   let lessonsAdded = 0;
 
-  function determineDifficulty(title: string) {
-    const lowerTitle = title.toLowerCase();
-  
-    if (
-      lowerTitle.includes("advanced") ||
-      lowerTitle.includes("expert") ||
-      lowerTitle.includes("deep dive")
-    ) {
-      return "advanced";
-    }
-  
-    if (
-      lowerTitle.includes("intermediate") ||
-      lowerTitle.includes("practical") ||
-      lowerTitle.includes("project")
-    ) {
-      return "intermediate";
-    }
-  
-    return "beginner";
-  }
-
-  // 3. Process each playlist as a course
   for (const playlist of coursePlaylists) {
-    const playlistId = playlist.id!;
-    const snippet = playlist.snippet!;
-    const contentDetails = playlist.contentDetails!;
+    const playlistId = playlist.id;
+
+    if (!playlistId || !playlist.snippet) {
+      continue;
+    }
+
+    const snippet = playlist.snippet;
+    const contentDetails = playlist.contentDetails;
 
     const title = snippet.title || "Untitled Course";
+
     const description =
       snippet.description ||
-      `Complete ${title} course for beginners. Learn ${title.toLowerCase()} with practical examples and hands-on projects.`;
-    const videoCount = contentDetails.itemCount || 0;
+      `Complete ${title} course for beginners.`;
+
+    const videoCount = contentDetails?.itemCount || 0;
+
     const thumbnail =
-      snippet.thumbnails?.high?.url || snippet.thumbnails?.default?.url || null;
+      snippet.thumbnails?.high?.url ||
+      snippet.thumbnails?.default?.url ||
+      null;
 
     const difficulty = determineDifficulty(title);
     const duration = calculateDuration(videoCount);
     const points = calculatePoints(difficulty, videoCount);
 
-    console.log(`📖 Processing course: ${title}`);
-    console.log(
-      `    Videos: ${videoCount}, Difficulty: ${difficulty}, XP: ${points}`,
-    );
+    console.log("Processing playlist:", title);
 
-    // Check if course already exists
-    const existingCourse = await db.query.courses.findFirst({
-      where: (courses, { eq }) => eq(courses.title, title),
+    // Find course using its YouTube playlist ID
+    let existingCourse = await db.query.courses.findFirst({
+      where: eq(courses.youtubePlaylistId, playlistId),
     });
 
-    if (existingCourse) {
-      console.log(`    ⏭️  Course already exists, skipping...`);
-      continue;
+    // Fallback for courses imported before playlist IDs were stored.
+    // This assumes course titles are unique.
+    if (!existingCourse) {
+      existingCourse = await db.query.courses.findFirst({
+        where: eq(courses.title, title),
+      });
     }
 
-    // Insert course
-    const [course] = await db
-      .insert(courses)
-      .values({
-        title: title,
-        description: description,
-        duration: duration,
-        points: points,
-        thumbnail: thumbnail,
-      })
-      .returning();
+    let course;
 
-    coursesAdded++;
+    if (existingCourse) {
+      // Update existing course and attach its playlist ID
+      const [updatedCourse] = await db
+        .update(courses)
+        .set({
+          youtubePlaylistId: playlistId,
+          title,
+          description,
+          thumbnail,
+          duration,
+          points,
+          updatedAt: new Date(),
+        })
+        .where(eq(courses.id, existingCourse.id))
+        .returning();
 
-    // Fetch videos for this playlist
+      course = updatedCourse;
+
+      console.log("Existing course updated:", title);
+
+    } else {
+      // Create a new course
+      const [newCourse] = await db
+        .insert(courses)
+        .values({
+          youtubePlaylistId: playlistId,
+          title,
+          description,
+          thumbnail,
+          duration,
+          points,
+        })
+        .returning();
+
+      course = newCourse;
+      coursesAdded++;
+
+      console.log("New course created:", title);
+    }
+
+    // Fetch all videos, including videos added since the previous sync
     const videos = await fetchPlaylistVideos(playlistId, title);
 
-    // Insert lessons
-    if (videos.length > 0) {
-      const lessonValues = videos.map((video, index) => {
-        const videoSnippet = video.snippet!;
-        const videoId = video.contentDetails?.videoId;
+    // Get lessons already stored for this course
+    const existingLessons = await db.query.lessons.findMany({
+      where: eq(lessons.courseId, course.id),
+    });
 
-        return {
-          title: videoSnippet.title || `Lesson ${index + 1}`,
-          content:
-            videoSnippet.description ||
-            `Watch this video to learn ${title.toLowerCase()}. Complete tutorial with practical examples.`,
-          videoUrl: `https://www.youtube.com/watch?v=${videoId}`,
-          order: index + 1,
-          courseId: course.id,
-        };
+    const existingVideoUrls = new Set(
+      existingLessons.map((lesson) => lesson.videoUrl)
+    );
+
+    const newLessonValues = [];
+
+    for (let index = 0; index < videos.length; index++) {
+      const video = videos[index];
+
+      const videoSnippet = video.snippet;
+      const videoId = video.contentDetails?.videoId;
+
+      if (!videoId || !videoSnippet) {
+        continue;
+      }
+
+      const videoUrl = `https://www.youtube.com/watch?v=${videoId}`;
+
+      // Skip videos already present in this course
+      if (existingVideoUrls.has(videoUrl)) {
+        continue;
+      }
+
+      newLessonValues.push({
+        title: videoSnippet.title || `Lesson ${index + 1}`,
+        content:
+          videoSnippet.description ||
+          `Watch this video to learn ${title.toLowerCase()}.`,
+        videoUrl,
+        order: index + 1,
+        courseId: course.id,
       });
 
-      await db.insert(lessons).values(lessonValues);
-      lessonsAdded += lessonValues.length;
+      existingVideoUrls.add(videoUrl);
     }
 
-    console.log(`    ✅ Added ${videos.length} lessons\n`);
+    // Insert only new lessons
+    if (newLessonValues.length > 0) {
+      await db.insert(lessons).values(newLessonValues);
+
+      lessonsAdded += newLessonValues.length;
+    }
+
+    console.log(
+      `Sync complete: ${title} | New lessons: ${newLessonValues.length}`
+    );
   }
 
-  console.log("✨ Import complete!");
-  console.log(`   📚 Courses added: ${coursesAdded}`);
-  console.log(`   📹 Lessons added: ${lessonsAdded}`);
+  console.log("\nYouTube synchronization complete!");
+  console.log("New courses:", coursesAdded);
+  console.log("New lessons:", lessonsAdded);
 }
 
-// Run the import
+// Run synchronization
 seedCoursesFromPlaylists()
   .then(() => {
-    console.log("\n✅ YouTube content import finished!");
+    console.log("YouTube import finished!");
     process.exit(0);
   })
   .catch((error) => {
-    console.error("❌ Import failed:", error);
+    console.error("YouTube import failed:", error);
     process.exit(1);
   });
